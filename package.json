@@ -6,7 +6,9 @@
     "dev": "npx tsx watch --env-file .env src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "test:scenarios": "tsx scripts/scenarios/run.ts"
+    "test:scenarios": "tsx scripts/scenarios/run.ts",
+    "seed:test-commands": "tsx --env-file .env scripts/seed-test-commands.ts",
+    "send:test-webhook": "tsx --env-file .env scripts/send-test-webhook.ts"
   },
   "keywords": [],
   "author": "",
