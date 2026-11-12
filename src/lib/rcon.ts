@@ -18,6 +18,66 @@ export function getRconConfig(): RconConfig | null {
     return { host: RCON_HOST, port: RCON_PORT, password: RCON_PASSWORD }
 }
 
+const CONNECT_TIMEOUT_MS = 5000
+
+export type RconHealth = { connected: true } | { connected: false, reason: string }
+
+class RconConnectTimeoutError extends Error {
+    constructor() {
+        super(`tempo esgotado (${CONNECT_TIMEOUT_MS / 1000}s)`)
+    }
+}
+
+function errorCode(error: unknown) {
+    return error instanceof Error && "code" in error && typeof error.code === "string" ? error.code : undefined
+}
+
+function describeRconError(error: unknown): string {
+    if (error instanceof RconConnectTimeoutError) return error.message
+
+    switch (errorCode(error)) {
+        case "ECONNREFUSED": return "conexão recusada"
+        case "ENOTFOUND":
+        case "EAI_AGAIN": return "host não encontrado"
+        case "ECONNRESET": return "conexão encerrada pelo servidor"
+        case "ETIMEDOUT":
+        case "EHOSTUNREACH":
+        case "ENETUNREACH": return "host inacessível"
+    }
+
+    const message = error instanceof Error ? error.message : String(error)
+    if (message === "Authentication failed") return "senha incorreta"
+    if (message.startsWith("Timeout for packet")) return "tempo esgotado esperando a resposta da autenticação"
+    return message
+}
+
+// Health check only: connects, authenticates and disconnects, never sends a command.
+// rcon-client has no connect timeout, so the socket is destroyed after CONNECT_TIMEOUT_MS.
+export async function checkRconConnection(config: RconConfig): Promise<RconHealth> {
+    const rcon = new Rcon({ ...config, timeout: CONNECT_TIMEOUT_MS })
+    rcon.on("error", () => undefined) // failures are reported through the connect rejection
+
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+            const error = new RconConnectTimeoutError()
+            rcon.socket?.destroy(error)
+            reject(error)
+        }, CONNECT_TIMEOUT_MS)
+    })
+
+    try {
+        await Promise.race([rcon.connect(), timeout])
+        await rcon.end().catch(() => undefined)
+        return { connected: true }
+    } catch (error) {
+        rcon.socket?.destroy()
+        return { connected: false, reason: describeRconError(error) }
+    } finally {
+        clearTimeout(timer)
+    }
+}
+
 export async function sendRconCommand(config: RconConfig, command: string): Promise<string> {
     const rcon = new Rcon({ ...config, timeout: RCON_TIMEOUT_MS })
 
