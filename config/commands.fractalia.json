@@ -1,0 +1,76 @@
+{
+  "FIRST_PURCHASE": [
+    {
+      "type": "message",
+      "target": "@a",
+      "title": "PRIMEIRA COMPRA DO MÊS",
+      "lines": [
+        "[[{player}]] fez a primeira compra do mês!",
+        "Recebeu o [[bônus mensal de primeira compra]]."
+      ]
+    },
+    {
+      "type": "command",
+      "command": "acb bonus {player} 1000",
+      "requiresOnline": false
+    },
+    {
+      "type": "message",
+      "target": "{player}",
+      "title": "BÔNUS ENTREGUE",
+      "lines": [
+        "Você recebeu [[1000 de cash]] pela primeira compra do mês!",
+        "Próximo bônus de primeira compra: [[no mês que vem]]."
+      ],
+      "requiresOnline": true
+    }
+  ],
+  "LEADER_CHANGED": [
+    {
+      "type": "message",
+      "target": "@a",
+      "title": "NOVO TOP APOIADOR",
+      "lines": [
+        "[[{player}]] se tornou o [[Top Apoiador do mês]]!",
+        "É o favorito ao [[prêmio exclusivo]]."
+      ]
+    }
+  ],
+  "GOAL_REACHED": [
+    {
+      "type": "message",
+      "target": "@a",
+      "title": "META DE APOIO ATINGIDA",
+      "lines": [
+        "[[{reward}]] liberado para todos!"
+      ]
+    },
+    { "type": "command", "command": "jobs boost money 1 30m" }
+  ],
+  "TOP_BUYER": [
+    {
+      "type": "message",
+      "target": "@a",
+      "title": "TOP APOIADOR DO MÊS",
+      "lines": [
+        "[[{player}]] foi o [[Top Apoiador do mês]]!",
+        "Recebeu o [[prêmio exclusivo]]."
+      ]
+    },
+    {
+      "type": "command",
+      "command": "lp user {player} permission set playerkits2.kit.topapoiador true",
+      "requiresOnline": false
+    },
+    {
+      "type": "message",
+      "target": "{player}",
+      "title": "PRÊMIO ENTREGUE",
+      "lines": [
+        "Você é o [[Top Apoiador]] do mês!",
+        "Resgate seu kit exclusivo com [[/kit TopApoiador]]."
+      ],
+      "requiresOnline": true
+    }
+  ]
+}

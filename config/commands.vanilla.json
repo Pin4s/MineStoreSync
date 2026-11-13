@@ -1,0 +1,78 @@
+{
+  "FIRST_PURCHASE": [
+    {
+      "type": "message",
+      "target": "@a",
+      "title": "PRIMEIRA COMPRA DO MÊS",
+      "lines": [
+        "[[{player}]] fez a primeira compra do mês!",
+        "Recebeu o [[bônus mensal de primeira compra]]."
+      ]
+    },
+    {
+      "type": "command",
+      "command": "give {player} minecraft:diamond 10",
+      "requiresOnline": true
+    },
+    {
+      "type": "message",
+      "target": "{player}",
+      "title": "BÔNUS ENTREGUE",
+      "lines": [
+        "Você recebeu [[10 diamantes]] pela primeira compra do mês!",
+        "Próximo bônus de primeira compra: [[no mês que vem]]."
+      ],
+      "requiresOnline": true
+    }
+  ],
+  "LEADER_CHANGED": [
+    {
+      "type": "message",
+      "target": "@a",
+      "title": "NOVO TOP APOIADOR",
+      "lines": [
+        "[[{player}]] se tornou o [[Top Apoiador do mês]]!",
+        "É o favorito ao [[prêmio exclusivo]]."
+      ]
+    }
+  ],
+  "GOAL_REACHED": [
+    {
+      "type": "message",
+      "target": "@a",
+      "title": "META DE APOIO ATINGIDA",
+      "lines": [
+        "[[{reward}]] liberado para todos!"
+      ]
+    },
+    { "type": "command", "command": "effect give @a minecraft:speed 3600 0 true" },
+    { "type": "command", "command": "effect give @a minecraft:haste 3600 0 true" },
+    { "type": "command", "command": "xp add @a 5 levels" }
+  ],
+  "TOP_BUYER": [
+    {
+      "type": "message",
+      "target": "@a",
+      "title": "TOP APOIADOR DO MÊS",
+      "lines": [
+        "[[{player}]] foi o [[Top Apoiador do mês]]!",
+        "Recebeu o [[prêmio exclusivo]]."
+      ]
+    },
+    {
+      "type": "command",
+      "command": "give {player} minecraft:golden_helmet[minecraft:custom_name={text:\"Coroa do Top Apoiador\",color:\"gold\",italic:false},minecraft:lore=[{text:\"Maior apoiador do mês\",color:\"gray\",italic:false}],minecraft:attribute_modifiers=[],minecraft:unbreakable={}] 1",
+      "requiresOnline": true
+    },
+    {
+      "type": "message",
+      "target": "{player}",
+      "title": "PRÊMIO ENTREGUE",
+      "lines": [
+        "Você é o [[Top Apoiador]] do mês!",
+        "Sua [[Coroa do Top Apoiador]] foi entregue."
+      ],
+      "requiresOnline": true
+    }
+  ]
+}

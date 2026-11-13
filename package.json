@@ -7,7 +7,7 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "test:scenarios": "tsx scripts/scenarios/run.ts",
-    "seed:test-commands": "tsx --env-file .env scripts/seed-test-commands.ts",
+    "commands:apply": "tsx --env-file .env scripts/commands-apply.ts",
     "send:test-webhook": "tsx --env-file .env scripts/send-test-webhook.ts"
   },
   "keywords": [],

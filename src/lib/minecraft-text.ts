@@ -90,6 +90,29 @@ export function messageBlock({ color, title, lines }: MessageBlock): TextCompone
     }
 }
 
+// Text markup for message lines written outside the code (command profiles): "[[text]]" becomes a
+// highlight, the rest is body text. "Você recebeu [[10 diamantes]]!" → body, highlight, body.
+const HIGHLIGHT_MARKUP = /\[\[(.+?)\]\]/g
+
+export function markupLine(line: string): MessageLine {
+    const parts: MessageLine = []
+    let last = 0
+
+    for (const match of line.matchAll(HIGHLIGHT_MARKUP)) {
+        if (match.index > last) parts.push(body(line.slice(last, match.index)))
+        parts.push(highlight(match[1]))
+        last = match.index + match[0].length
+    }
+    if (last < line.length) parts.push(body(line.slice(last)))
+
+    return parts
+}
+
+// `target` is a selector or a player name ("@a", "{player}" before it is replaced).
+export function tellraw(target: string, component: TextComponent): string {
+    return `tellraw ${target} ${JSON.stringify(component)}`
+}
+
 export function tellrawAll(component: TextComponent): string {
-    return `tellraw @a ${JSON.stringify(component)}`
+    return tellraw("@a", component)
 }
