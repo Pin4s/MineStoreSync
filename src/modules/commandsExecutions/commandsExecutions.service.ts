@@ -3,7 +3,7 @@ import { Prisma } from "../../generated/prisma/client";
 import { CommandStatus } from "../../generated/prisma/enums";
 
 export const MAX_ATTEMPTS = 5
-export const RETRY_DELAY_MS = 30_000
+export const RETRY_DELAY_SECONDS = 30
 
 const pendingCommandSchema = z.object({
     id: z.string(),
@@ -49,17 +49,33 @@ export async function markCommandSent(commandId: string, response: string, tx: P
     })
 }
 
+const failedCommandSchema = z.object({
+    status: z.enum(CommandStatus),
+    attempts: z.number().int(),
+    next_attempt_at: z.date(),
+})
+
+// The retry time is computed by the database (now() + delay), the same clock lockNextPendingCommand
+// compares against. A Node timestamp here would be off by the difference between the two clocks.
 export async function registerCommandFailure(command: PendingCommand, message: string, tx: Prisma.TransactionClient) {
     const attempts = command.attempts + 1
     const reachedLimit = attempts >= MAX_ATTEMPTS
+    const status = reachedLimit ? CommandStatus.NEEDS_ACTION : CommandStatus.PENDING
+    const nextAttemptAt = reachedLimit
+        ? Prisma.sql`next_attempt_at`
+        : Prisma.sql`now() + make_interval(secs => ${RETRY_DELAY_SECONDS})`
 
-    return tx.commandsExecutions.update({
-        where: { id: command.id },
-        data: {
-            attempts,
-            lastResponse: message,
-            status: reachedLimit ? CommandStatus.NEEDS_ACTION : CommandStatus.PENDING,
-            nextAttemptAt: reachedLimit ? undefined : new Date(Date.now() + RETRY_DELAY_MS),
-        },
-    })
+    const rows = await tx.$queryRaw`
+        UPDATE command_executions
+        SET attempts = ${attempts},
+            last_response = ${message},
+            status = ${status}::"CommandStatus",
+            next_attempt_at = ${nextAttemptAt},
+            updated_at = now()
+        WHERE id = ${command.id}
+        RETURNING status::text AS status, attempts, next_attempt_at
+    `
+
+    const failed = z.array(failedCommandSchema).length(1).parse(rows)[0]
+    return { status: failed.status, attempts: failed.attempts, nextAttemptAt: failed.next_attempt_at }
 }

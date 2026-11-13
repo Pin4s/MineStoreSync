@@ -1,5 +1,6 @@
 
-import { Prisma, WebhookEvents } from "../../generated/prisma/browser";
+import z from "zod";
+import { Prisma, WebhookEvents } from "../../generated/prisma/client";
 import { Status } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
 
@@ -16,32 +17,55 @@ export async function saveWebhook({
 }: WebhookInput) {
 
 
-    const result = await prisma.webhookEvents.create({
-        data: {
-            externalId,
-            eventType,
-            payload //thats refere at the "data", thats come from request
-        }
-    })
+    // Prisma fills @default(now()) with the Node clock. The queue compares next_attempt_at with the
+    // database clock, so it is set to the database now() in the same transaction.
+    return prisma.$transaction(async (tx) => {
+        const result = await tx.webhookEvents.create({
+            data: {
+                externalId,
+                eventType,
+                payload //thats refere at the "data", thats come from request
+            }
+        })
 
-    return result
+        await tx.$executeRaw`UPDATE webhook_events SET next_attempt_at = now() WHERE id = ${result.id}`
+
+        return result
+    })
 }
 
 export const MAX_ATTEMPTS = 5
+const RETRY_DELAY_SECONDS = 30
 
+const failedWebhookSchema = z.object({
+    status: z.enum(Status),
+    attempts: z.number().int(),
+    next_attempt_at: z.date(),
+})
+
+// The retry time is computed by the database (now() + delay), the same clock findWebhookEvents
+// compares against.
 export async function registerWebhookFailure(webhookEvent: WebhookEvents, message: string) {
     const attempts = webhookEvent.attempts + 1
     const reachedLimit = attempts >= MAX_ATTEMPTS
+    const status = reachedLimit ? Status.FAILED : Status.RECEIVED
+    const nextAttemptAt = reachedLimit
+        ? Prisma.sql`next_attempt_at`
+        : Prisma.sql`now() + make_interval(secs => ${RETRY_DELAY_SECONDS})`
 
-    return prisma.webhookEvents.update({
-        where: { id: webhookEvent.id },
-        data: {
-            attempts,
-            lastError: message,
-            status: reachedLimit ? Status.FAILED : Status.RECEIVED,
-            nextAttemptAt: reachedLimit ? undefined : new Date(Date.now() + 30_000), 
-        },
-    })
+    const rows = await prisma.$queryRaw`
+        UPDATE webhook_events
+        SET attempts = ${attempts},
+            last_error = ${message},
+            status = ${status}::"Status",
+            next_attempt_at = ${nextAttemptAt},
+            updated_at = now()
+        WHERE id = ${webhookEvent.id}
+        RETURNING status::text AS status, attempts, next_attempt_at
+    `
+
+    const failed = z.array(failedWebhookSchema).length(1).parse(rows)[0]
+    return { status: failed.status, attempts: failed.attempts, nextAttemptAt: failed.next_attempt_at }
 }
 
 export async function updateWebhookStatus(status: Status, webhookEventId: string, message?: string, db: Prisma.TransactionClient = prisma) {
@@ -56,13 +80,22 @@ export async function updateWebhookStatus(status: Status, webhookEventId: string
     })
 }
 
+const dueWebhookSchema = z.object({ id: z.string() })
+
+// Eligibility is compared with the database clock (now()), the same clock that wrote next_attempt_at.
 export async function findWebhookEvents() {
+    const rows = await prisma.$queryRaw`
+        SELECT id
+        FROM webhook_events
+        WHERE status = 'RECEIVED'
+          AND next_attempt_at <= now()
+        ORDER BY created_at ASC
+        LIMIT 1
+    `
 
-    const webhookEvent = await prisma.webhookEvents.findFirst({
-        where: { status: Status.RECEIVED, nextAttemptAt: { lte: new Date() } },
-        orderBy: { createdAt: 'asc' }
-    })
+    const due = z.array(dueWebhookSchema).parse(rows)[0]
+    if (!due) return null
 
-    return webhookEvent
+    return prisma.webhookEvents.findUnique({ where: { id: due.id } })
 }
 

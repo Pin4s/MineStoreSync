@@ -30,6 +30,10 @@ export class TriggerCommandsService {
             logPipeline("commands.execution_saved", { triggerExecutionId, commandExecutionId: execution.id, sortOrder: command.sortOrder });
         }
 
+        // Prisma fills next_attempt_at (@default(now())) with the Node clock. The sender compares it with
+        // the database clock, so the new commands become due at the database now().
+        await db.$executeRaw`UPDATE command_executions SET next_attempt_at = now() WHERE trigger_execution_id = ${triggerExecutionId}`
+
         logPipeline("commands.queued", { triggerExecutionId, count: commands.length });
         return commands.length;
     }
