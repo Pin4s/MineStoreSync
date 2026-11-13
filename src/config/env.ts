@@ -3,6 +3,8 @@ import z from 'zod'
 
 const requiredValue = z.string().trim().min(1)
 const port = z.coerce.number().int().min(1).max(65535)
+// An empty line in .env (e.g. "STORE_URL=") means "not set", so the default applies.
+const emptyAsUnset = (value: unknown) => value === "" ? undefined : value
 
 const envSchema = z.object({
     DATABASE_URL: requiredValue,
@@ -10,6 +12,9 @@ const envSchema = z.object({
     ENVIRONMENT: requiredValue,
     PORT: port.default(3333),
     GOAL_TARGET_CENTS: z.coerce.number().int().positive(),
+    GOAL_ANNOUNCE_INTERVAL_MINUTES: z.preprocess(emptyAsUnset, z.coerce.number().int().min(0).default(15)),
+    GOAL_REWARD_LABEL: z.preprocess(emptyAsUnset, requiredValue.max(60).default("bônus global")),
+    STORE_URL: z.preprocess(emptyAsUnset, z.url({ protocol: /^https?$/ }).optional()),
     RCON_HOST: requiredValue.optional(),
     RCON_PORT: port.optional(),
     RCON_PASSWORD: requiredValue.optional(),

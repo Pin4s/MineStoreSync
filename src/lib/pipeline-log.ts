@@ -48,7 +48,13 @@ const messages: Record<string, string> = {
     "command.send_failed": "Falha ao enviar comando via RCON",
     "command.retry_scheduled": "Nova tentativa de envio agendada",
     "command.needs_action": "Comando precisa de ação manual: tentativas esgotadas",
-    "rcon.connection_error": "Erro na conexão RCON"
+    "rcon.connection_error": "Erro na conexão RCON",
+    "goal_announce.worker_started": "Anúncio da meta no chat iniciado",
+    "goal_announce.worker_stopped": "Anúncio da meta no chat parado",
+    "goal_announce.disabled": "Anúncio da meta no chat DESLIGADO (GOAL_ANNOUNCE_INTERVAL_MINUTES=0)",
+    "goal_announce.sent": "Progresso da meta anunciado no chat",
+    "goal_announce.skipped": "Anúncio da meta pulado",
+    "goal_announce.failed": "Falha ao anunciar a meta no chat. Nova tentativa só no próximo intervalo"
 };
 
 const labels: Record<string, string> = {
@@ -76,7 +82,9 @@ const labels: Record<string, string> = {
     cooldownUntil: "espera até",
     pendingCount: "webhooks pendentes",
     nickname: "nick",
-    reason: "motivo"
+    reason: "motivo",
+    percent: "progresso (%)",
+    intervalMinutes: "intervalo (min)"
 };
 
 const reasons: Record<string, string> = {
@@ -86,7 +94,8 @@ const reasons: Record<string, string> = {
     missing_body: "corpo da requisição ausente",
     invalid_json: "corpo não é um objeto JSON válido",
     cooldown: "compra durante a espera de 1h após a meta",
-    outside_cycle: "compra anterior ao ciclo atual"
+    outside_cycle: "compra anterior ao ciclo atual",
+    goal_cooldown: "meta atingida, em espera de 1h"
 };
 
 const warnings = new Set([

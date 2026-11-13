@@ -27,6 +27,22 @@ export async function lockCurrentGoalCycle(tx: Prisma.TransactionClient): Promis
     return z.array(goalCycleSchema).parse(rows)[0]
 }
 
+// Same "current cycle" as above, without the lock: for readers that only report progress.
+export async function findCurrentGoalCycle(client: Prisma.TransactionClient): Promise<GoalCycle | undefined> {
+    const cycle = await client.goalCycles.findFirst({
+        orderBy: [{ startedAt: "desc" }, { createdAt: "desc" }],
+    })
+    if (!cycle) return undefined
+
+    return {
+        id: cycle.id,
+        target_cents: cycle.targetCents,
+        started_at: cycle.startedAt,
+        reached_at: cycle.reachedAt,
+        cooldown_until: cycle.cooldownUntil,
+    }
+}
+
 export async function createGoalCycle(startedAt: Date, targetCents: number, tx: Prisma.TransactionClient): Promise<GoalCycle> {
     const cycle = await tx.goalCycles.create({
         data: { startedAt, targetCents },

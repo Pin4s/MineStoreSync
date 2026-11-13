@@ -6,6 +6,7 @@ import { logPipeline } from "./lib/pipeline-log"
 import { WebhookEventsWorker } from "./workers/webhook-events.worker"
 import { CommandExecutionsWorker } from "./workers/command-executions.worker"
 import { TopBuyerWorker } from "./workers/top-buyer.worker"
+import { GoalAnnouncerWorker } from "./workers/goal-announcer.worker"
 
 const port = env.PORT
 const worker = new WebhookEventsWorker()
@@ -13,11 +14,16 @@ const topBuyerWorker = new TopBuyerWorker()
 
 const rconConfig = getRconConfig()
 const commandWorker = rconConfig ? new CommandExecutionsWorker(rconConfig) : null
+// Same rule as the sender: without RCON there is no announcer. Interval 0 turns it off.
+const goalAnnouncerWorker = rconConfig && env.GOAL_ANNOUNCE_INTERVAL_MINUTES > 0
+    ? new GoalAnnouncerWorker(rconConfig, env.GOAL_ANNOUNCE_INTERVAL_MINUTES)
+    : null
 
 app.addHook("onClose", async () => {
     worker.stop();
     topBuyerWorker.stop();
     commandWorker?.stop();
+    goalAnnouncerWorker?.stop();
 });
 
 async function shutdown() {
@@ -74,6 +80,12 @@ async function bootstrap() {
         commandWorker.start()
     } else {
         logPipeline("commands.rcon_disabled")
+    }
+
+    if (goalAnnouncerWorker) {
+        goalAnnouncerWorker.start()
+    } else if (rconConfig) {
+        logPipeline("goal_announce.disabled")
     }
 }
 
