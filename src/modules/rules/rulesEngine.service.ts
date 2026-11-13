@@ -6,11 +6,14 @@ import { TriggersExecutionsService } from "../triggersExecutions/triggersExecuti
 import { createGoalCycle, findFirstPurchaseDate, GoalCycle, lockCurrentGoalCycle, markGoalCycleReached, sumGoalCycle } from "../goalCycles/goalCycles.service";
 import { logPipeline } from "../../lib/pipeline-log";
 import { getPeriodKey } from "../../lib/period";
+import { findMonthWinner } from "../topBuyer/topBuyer.service";
 
 const FIRST_PURCHASE = "FIRST_PURCHASE"
 const GOAL_REACHED = "GOAL_REACHED"
+const LEADER_CHANGED = "LEADER_CHANGED"
 
-interface GoalPurchase {
+// Fields of a purchase that Rule 2 and the leader rule need.
+interface RulePurchase {
     id: string
     purchasedAt: Date
 }
@@ -55,14 +58,40 @@ export class RulesEngineService {
             }
         });
 
+        await this.evaluateLeader(purchase, periodKey);
         await this.evaluateGoal(purchase);
 
         return purchase;
 
     }
 
+    // Informative rule: announces when this purchase changes the leader of its month. The ranking
+    // follows the purchase time (not the processing order), with the same criteria as Rule 3.
+    private async evaluateLeader(purchase: RulePurchase, periodKey: string) {
+        await prisma.$transaction(async (tx) => {
+            const before = await findMonthWinner(periodKey, tx, { purchasedAt: purchase.purchasedAt, inclusive: false })
+            const after = await findMonthWinner(periodKey, tx, { purchasedAt: purchase.purchasedAt, inclusive: true })
+
+            if (!after || after.player_id === before?.player_id) return
+
+            const triggerExecution = await new TriggersExecutionsService().saveTriggerExecution({
+                triggerKey: LEADER_CHANGED,
+                dedupeKey: `${LEADER_CHANGED}:${purchase.id}`,
+                periodKey,
+                playerId: after.player_id,
+                purchaseId: purchase.id
+            }, tx);
+
+            if (triggerExecution) {
+                logPipeline("leader.changed", { purchaseId: purchase.id, periodKey, nickname: after.nickname, totalCents: after.total_cents });
+                const commandCount = await new TriggerCommandsService().generateCommandExecutions(LEADER_CHANGED, triggerExecution.id, after.nickname, tx)
+                logPipeline("rules.commands_ready", { purchaseId: purchase.id, triggerExecutionId: triggerExecution.id, commandCount });
+            }
+        });
+    }
+
     // Rule 2: the cycle stays locked from evaluation until the trigger and its commands are saved.
-    private async evaluateGoal(purchase: GoalPurchase) {
+    private async evaluateGoal(purchase: RulePurchase) {
         await prisma.$transaction(async (tx) => {
             const cycle = await this.resolveGoalCycle(purchase, tx)
             if (!cycle) return
@@ -91,7 +120,7 @@ export class RulesEngineService {
     }
 
     // Returns the cycle this purchase counts for, or undefined when it counts for none.
-    private async resolveGoalCycle(purchase: GoalPurchase, tx: Prisma.TransactionClient): Promise<GoalCycle | undefined> {
+    private async resolveGoalCycle(purchase: RulePurchase, tx: Prisma.TransactionClient): Promise<GoalCycle | undefined> {
         const current = await lockCurrentGoalCycle(tx)
 
         if (!current) {

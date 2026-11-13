@@ -1,7 +1,8 @@
 import { env } from "../config/env";
 import { logPipeline } from "../lib/pipeline-log";
 import { RconConfig, sendRconCommand } from "../lib/rcon";
-import { buildGoalAnnouncement, toTellrawCommand } from "../modules/goalAnnouncement/goalAnnouncement.message";
+import { tellrawAll } from "../lib/minecraft-text";
+import { buildGoalAnnouncement } from "../modules/goalAnnouncement/goalAnnouncement.message";
 import { getGoalAnnouncementState } from "../modules/goalAnnouncement/goalAnnouncement.service";
 
 export type GoalAnnounceResult = "cooldown" | "sent"
@@ -17,7 +18,7 @@ export async function announceGoalProgress(rconConfig: RconConfig, now: Date): P
     }
 
     const component = buildGoalAnnouncement({ percent: state.percent, rewardLabel: env.GOAL_REWARD_LABEL, storeUrl: env.STORE_URL })
-    await sendRconCommand(rconConfig, toTellrawCommand(component))
+    await sendRconCommand(rconConfig, tellrawAll(component))
 
     logPipeline("goal_announce.sent", { goalCycleId: state.goalCycleId, percent: state.percent });
     return "sent"

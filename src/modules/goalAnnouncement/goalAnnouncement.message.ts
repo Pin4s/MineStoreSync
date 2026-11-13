@@ -1,21 +1,4 @@
-// Text component format of Minecraft 1.21.5+ (Paper 1.21.11): clicks use `click_event`
-// with `action: "open_url"` and `url`. The component is a typed object serialized with JSON.stringify.
-
-type TextColor = "gold" | "yellow" | "green" | "dark_gray" | "gray" | "aqua" | "white"
-
-interface OpenUrlClickEvent {
-    action: "open_url"
-    url: string
-}
-
-export interface TextComponent {
-    text: string
-    color?: TextColor
-    bold?: boolean
-    underlined?: boolean
-    click_event?: OpenUrlClickEvent
-    extra?: TextComponent[]
-}
+import { BAR_CELL, highlight, link, message, muted, NEWLINE, plain, reward, TextComponent, title } from "../../lib/minecraft-text";
 
 export interface GoalAnnouncementInput {
     percent: number
@@ -24,11 +7,8 @@ export interface GoalAnnouncementInput {
 }
 
 const BAR_LENGTH = 20
-// Both glyphs come from the bitmap fonts of the default Minecraft font (no unifont fallback).
-// The bar uses the same glyph for filled and empty, so every cell has the same width.
-const BAR_CELL = "■"
-const STAR = "★"
 
+// The bar uses the same glyph for filled and empty, so every cell has the same width.
 function progressBar(percent: number): TextComponent[] {
     const filled = Math.floor((percent * BAR_LENGTH) / 100)
     return [
@@ -43,28 +23,17 @@ function displayUrl(url: string) {
 }
 
 export function buildGoalAnnouncement({ percent, rewardLabel, storeUrl }: GoalAnnouncementInput): TextComponent {
-    const lines: TextComponent[] = [
-        { text: `${STAR} `, color: "yellow" },
-        { text: "Meta de apoio", color: "gold", bold: true },
-        { text: ` ${STAR}`, color: "yellow" },
-        { text: "\n" },
+    const parts: TextComponent[] = [
+        title("Meta de apoio"),
+        NEWLINE,
         ...progressBar(percent),
-        { text: ` ${percent}%`, color: "yellow", bold: true },
-        { text: " → ", color: "gray" },
-        { text: `${rewardLabel}!`, color: "white" },
+        highlight(` ${percent}%`),
+        muted(" → "),
+        reward(rewardLabel),
+        plain("!"),
     ]
 
-    if (storeUrl) {
-        lines.push(
-            { text: "\n" },
-            { text: "Apoie o servidor em ", color: "gray" },
-            { text: displayUrl(storeUrl), color: "aqua", underlined: true, click_event: { action: "open_url", url: storeUrl } },
-        )
-    }
+    if (storeUrl) parts.push(NEWLINE, muted("Apoie o servidor em "), link(displayUrl(storeUrl), storeUrl))
 
-    return { text: "", extra: lines }
-}
-
-export function toTellrawCommand(component: TextComponent): string {
-    return `tellraw @a ${JSON.stringify(component)}`
+    return message(...parts)
 }

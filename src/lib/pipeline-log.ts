@@ -29,6 +29,7 @@ const messages: Record<string, string> = {
     "goal.progress": "Progresso da meta coletiva",
     "goal.reached": "Meta coletiva atingida. Espera de 1h iniciada",
     "goal.purchase_ignored": "Compra não conta para a meta coletiva",
+    "leader.changed": "Novo Top Apoiador do mês",
     "top_buyer.worker_started": "Verificação do maior comprador iniciada (a cada 1 min)",
     "top_buyer.worker_stopped": "Verificação do maior comprador parada",
     "top_buyer.check_failed": "Falha na verificação do maior comprador",

@@ -282,7 +282,7 @@ export const scenarios: Scenario[] = [
             return [
                 ["evento", "PROCESSED", event?.status],
                 ["compras", 1, totals.purchases],
-                ["gatilhos", 1, totals.triggers],
+                ["gatilhos (FIRST_PURCHASE + LEADER_CHANGED, este sem comandos)", 2, totals.triggers],
                 ["comandos", 1, totals.commands],
                 ["RCON recebeu", ["give c11player diamond 1"], rcon.received],
             ]
@@ -316,6 +316,39 @@ export const scenarios: Scenario[] = [
             return [
                 ["HTTP", 401, response.status],
                 ["webhook_events", 0, await prisma.webhookEvents.count()],
+            ]
+        },
+    },
+    {
+        id: "C14",
+        title: "Troca de líder do mês",
+        input: "Nov/2026: C14Ana R$ 10 (10:00); C14Bia R$ 20 (11:00); C14Bia R$ 5 (12:00); C14Ana R$ 15 (13:00, empata em 25); depois tudo reprocessado",
+        run: async () => {
+            await prisma.triggerCommands.create({ data: { triggerKey: "LEADER_CHANGED", sortOrder: 1, command: "say {player} lidera" } })
+            const leaderTriggers = () => prisma.triggerExecutions.count({ where: { triggerKey: "LEADER_CHANGED" } })
+
+            // One purchase at a time, so each one is evaluated with only the earlier ones in the database.
+            const buy = async (id: string, nick: string, price: number, paidAt: string) => {
+                await postOrder({ id, nick, price, paidAt })
+                await processWebhooks()
+                return leaderTriggers()
+            }
+
+            const afterFirst = await buy("c14a1", "C14Ana", 10, "2026-11-12T10:00:00-03:00")
+            const afterOvertake = await buy("c14b1", "C14Bia", 20, "2026-11-12T11:00:00-03:00")
+            const afterLeaderBuys = await buy("c14b2", "C14Bia", 5, "2026-11-12T12:00:00-03:00")
+            const afterTie = await buy("c14a2", "C14Ana", 15, "2026-11-12T13:00:00-03:00")
+
+            await prisma.webhookEvents.updateMany({ data: { status: "RECEIVED", nextAttemptAt: new Date() } })
+            await processWebhooks()
+
+            return [
+                ["1ª compra do mês (ninguém → C14Ana): gatilhos", 1, afterFirst],
+                ["C14Bia ultrapassa (20 > 10): gatilhos", 2, afterOvertake],
+                ["líder C14Bia compra mais: gatilhos", 2, afterLeaderBuys],
+                ["empate em 25 (C14Bia chegou primeiro): gatilhos", 2, afterTie],
+                ["após reprocessar tudo: gatilhos", 2, await leaderTriggers()],
+                ["comandos LEADER_CHANGED", ["say c14ana lidera", "say c14bia lidera"], await commandsOf("LEADER_CHANGED")],
             ]
         },
     },

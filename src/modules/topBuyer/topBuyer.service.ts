@@ -19,6 +19,12 @@ const monthWinnerSchema = z.object({
 
 export type MonthWinner = z.infer<typeof monthWinnerSchema>
 
+// Limits the ranking to purchases made before (or up to) a moment of the month.
+export interface RankingCutoff {
+    purchasedAt: Date
+    inclusive: boolean
+}
+
 export async function isMonthClosed(periodKey: string) {
     const execution = await prisma.triggerExecutions.findUnique({
         where: { dedupeKey: topBuyerDedupeKey(periodKey) },
@@ -34,8 +40,14 @@ export async function countPendingWebhookEvents() {
 
 // Month = from 00:00 of day 1 to 00:00 of the next day 1, both in São Paulo.
 // Highest total wins; on a tie, the player whose LAST purchase of the month is the oldest
-// reached that total first.
-export async function findMonthWinner(periodKey: string, tx: Prisma.TransactionClient): Promise<MonthWinner | undefined> {
+// reached that total first. With a cutoff, it is the leader at that moment of the month.
+export async function findMonthWinner(periodKey: string, tx: Prisma.TransactionClient, cutoff?: RankingCutoff): Promise<MonthWinner | undefined> {
+    const cutoffFilter = !cutoff
+        ? Prisma.empty
+        : cutoff.inclusive
+            ? Prisma.sql`AND p.purchased_at <= ${cutoff.purchasedAt}`
+            : Prisma.sql`AND p.purchased_at < ${cutoff.purchasedAt}`
+
     const rows = await tx.$queryRaw`
         WITH month AS (
             SELECT
@@ -53,6 +65,7 @@ export async function findMonthWinner(periodKey: string, tx: Prisma.TransactionC
         CROSS JOIN month
         WHERE p.purchased_at >= month.start_at
           AND p.purchased_at < month.end_at
+          ${cutoffFilter}
         GROUP BY p.player_id, pl.nickname
         ORDER BY total_cents DESC, last_purchase_at ASC, p.player_id ASC
         LIMIT 1
