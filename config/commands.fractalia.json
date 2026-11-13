@@ -11,7 +11,7 @@
     },
     {
       "type": "command",
-      "command": "acb bonus {player} 1000",
+      "command": "acb {player} 1000",
       "requiresOnline": false
     },
     {
@@ -19,8 +19,9 @@
       "target": "{player}",
       "title": "BÔNUS ENTREGUE",
       "lines": [
-        "Você recebeu [[1000 de cash]] pela primeira compra do mês!",
-        "Próximo bônus de primeira compra: [[no mês que vem]]."
+        "Você ganhou [[1000 blocos de proteção]]!",
+        "Bônus pela primeira compra do mês.",
+        "Próximo bônus: [[no mês que vem]]."
       ],
       "requiresOnline": true
     }
@@ -42,7 +43,7 @@
       "target": "@a",
       "title": "META DE APOIO ATINGIDA",
       "lines": [
-        "[[{reward}]] liberado para todos!"
+        "[[{reward}]] liberado para todos por [[30 minutos]]!"
       ]
     },
     { "type": "command", "command": "jobs boost money 1 30m" }
