@@ -46,6 +46,8 @@ const messages: Record<string, string> = {
     "commands.worker_poll_failed": "Worker de envio falhou ao buscar ou gravar um comando",
     "command.selected": "Enviando comando via RCON",
     "command.sent": "Comando enviado",
+    "command.waiting_player": "Jogador offline. Aguardando ficar online",
+    "command.player_online": "Jogador online. Enviando comando",
     "command.send_failed": "Falha ao enviar comando via RCON",
     "command.retry_scheduled": "Nova tentativa de envio agendada",
     "command.needs_action": "Comando precisa de ação manual: tentativas esgotadas",
@@ -109,6 +111,7 @@ const warnings = new Set([
     "trigger.duplicate_found",
     "commands.rcon_disabled",
     "command.retry_scheduled",
+    "command.waiting_player",
     "command.needs_action",
     "top_buyer.deferred"
 ]);

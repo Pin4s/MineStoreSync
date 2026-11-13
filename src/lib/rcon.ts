@@ -78,6 +78,22 @@ export async function checkRconConnection(config: RconConfig): Promise<RconHealt
     }
 }
 
+// Vanilla/Paper output: "There are 2 of a max of 20 players online: Steve, Alex".
+// With nobody online the list after the colon is empty.
+const LIST_OUTPUT_REGEX = /^There are \d+ of a max of \d+ players online:(.*)$/s
+
+export function parseOnlinePlayers(output: string): string[] {
+    const match = LIST_OUTPUT_REGEX.exec(output.trim())
+    if (!match) throw new Error(`Resposta inesperada do minecraft:list: ${output}`)
+
+    return match[1].split(",").map(name => name.trim()).filter(name => name.length > 0)
+}
+
+// "minecraft:" runs the vanilla command, not a plugin's /list (e.g. Essentials) with another format.
+export async function listOnlinePlayers(config: RconConfig): Promise<string[]> {
+    return parseOnlinePlayers(await sendRconCommand(config, "minecraft:list"))
+}
+
 export async function sendRconCommand(config: RconConfig, command: string): Promise<string> {
     const rcon = new Rcon({ ...config, timeout: RCON_TIMEOUT_MS })
 

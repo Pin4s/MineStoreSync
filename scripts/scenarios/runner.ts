@@ -73,6 +73,8 @@ export async function runScenarios(databaseHost: string): Promise<boolean> {
         for (const scenario of scenarios) {
             await resetDatabase()
             rcon.received.length = 0
+            rcon.online.length = 0
+            rcon.listRequests = 0
             const logs: string[] = []
 
             let result: { expected: string, obtained: string, passed: boolean }

@@ -25,6 +25,9 @@ export class TriggerCommandsService {
                         ? command.command
                         : command.command.replaceAll("{player}", playerName),
                     status: "PENDING",
+                    // Global commands (no player) never wait for anyone to be online.
+                    requiresOnline: command.requiresOnline && playerName !== null,
+                    playerName,
                 }
             });
             logPipeline("commands.execution_saved", { triggerExecutionId, commandExecutionId: execution.id, sortOrder: command.sortOrder });

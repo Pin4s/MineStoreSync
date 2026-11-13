@@ -11,24 +11,27 @@ const pendingCommandSchema = z.object({
     sort_order: z.number().int(),
     command: z.string(),
     attempts: z.number().int(),
+    requires_online: z.boolean(),
+    player_name: z.string().nullable(),
 })
 
 export type PendingCommand = z.infer<typeof pendingCommandSchema>
 
 // Locks the next sendable command until the transaction ends. SKIP LOCKED makes a concurrent
 // cycle ignore it, and NOT EXISTS keeps sort_order: a command only goes out after every earlier
-// command of the same trigger execution was sent or resolved manually.
+// command of the same trigger execution was sent or resolved manually. WAITING_PLAYER commands
+// come back once their recheck time is due, and they block the later ones like PENDING.
 export async function lockNextPendingCommand(tx: Prisma.TransactionClient): Promise<PendingCommand | undefined> {
     const rows = await tx.$queryRaw`
-        SELECT c.id, c.trigger_execution_id, c.sort_order, c.command, c.attempts
+        SELECT c.id, c.trigger_execution_id, c.sort_order, c.command, c.attempts, c.requires_online, c.player_name
         FROM command_executions c
-        WHERE c.status = 'PENDING'
+        WHERE c.status IN ('PENDING', 'WAITING_PLAYER')
           AND (c.next_attempt_at IS NULL OR c.next_attempt_at <= now())
           AND NOT EXISTS (
               SELECT 1 FROM command_executions previous
               WHERE previous.trigger_execution_id = c.trigger_execution_id
                 AND previous.sort_order < c.sort_order
-                AND previous.status IN ('PENDING', 'NEEDS_ACTION')
+                AND previous.status IN ('PENDING', 'WAITING_PLAYER', 'NEEDS_ACTION')
           )
         ORDER BY c.next_attempt_at ASC, c.sort_order ASC
         LIMIT 1
@@ -47,6 +50,23 @@ export async function markCommandSent(commandId: string, response: string, tx: P
             lastResponse: response,
         },
     })
+}
+
+const waitingCommandSchema = z.object({ next_attempt_at: z.date() })
+
+// Player offline: checks again after recheckSeconds (database clock). Not a failure, so attempts
+// stay the same and there is no expiration.
+export async function markCommandWaitingPlayer(commandId: string, recheckSeconds: number, tx: Prisma.TransactionClient) {
+    const rows = await tx.$queryRaw`
+        UPDATE command_executions
+        SET status = 'WAITING_PLAYER'::"CommandStatus",
+            next_attempt_at = now() + make_interval(secs => ${recheckSeconds}),
+            updated_at = now()
+        WHERE id = ${commandId}
+        RETURNING next_attempt_at
+    `
+
+    return z.array(waitingCommandSchema).length(1).parse(rows)[0].next_attempt_at
 }
 
 const failedCommandSchema = z.object({

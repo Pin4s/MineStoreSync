@@ -44,6 +44,7 @@ model WebhookEvents {
 
 enum CommandStatus {
   PENDING
+  WAITING_PLAYER
   SENT
   NEEDS_ACTION
   RESOLVED_MANUALLY
@@ -83,6 +84,8 @@ model TriggerCommands {
   triggerKey String @map("trigger_key")
   sortOrder  Int    @map("sort_order")
   command    String
+  // Only sent while the player is online (e.g. give). Ignored for global commands.
+  requiresOnline Boolean @default(false) @map("requires_online")
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -137,6 +140,10 @@ model CommandsExecutions {
   sortOrder Int           @map("sort_order")
   command   String
   status    CommandStatus @default(PENDING)
+
+  // Copied when the command is queued: the template's requires_online and the player's nick.
+  requiresOnline Boolean @default(false) @map("requires_online")
+  playerName     String? @map("player_name")
 
   attempts       Int       @default(0)
   nextAttemptAt  DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz(6)

@@ -1,3 +1,4 @@
+import z from "zod";
 import { prisma } from "../../src/lib/prisma";
 import { RconConfig } from "../../src/lib/rcon";
 import { processorCommandExecution } from "../../src/workers/command-executions.processor";
@@ -355,6 +356,50 @@ export const scenarios: Scenario[] = [
                 ["empate em 25 (C14Bia chegou primeiro): gatilhos", 2, afterTie],
                 ["após reprocessar tudo: gatilhos", 2, await leaderTriggers()],
                 ["comandos LEADER_CHANGED", ["say C14Ana lidera", "say C14Bia lidera"], await commandsOf("LEADER_CHANGED")],
+            ]
+        },
+    },
+    {
+        id: "C15",
+        title: "Entrega com jogador offline",
+        input: "give (requires_online) + say (ordem 2) para C15Player; 1º envio com ninguém online; depois C15PLAYER aparece no minecraft:list",
+        run: async ({ rcon, rconConfig }) => {
+            await prisma.triggerCommands.updateMany({ where: { triggerKey: "FIRST_PURCHASE" }, data: { requiresOnline: true } })
+            await prisma.triggerCommands.create({ data: { triggerKey: "FIRST_PURCHASE", sortOrder: 2, command: "say {player} recebeu" } })
+            const give = () => prisma.commandsExecutions.findFirstOrThrow({ where: { sortOrder: 1 } })
+            const say = () => prisma.commandsExecutions.findFirstOrThrow({ where: { sortOrder: 2 } })
+
+            await postOrder({ id: "c15", nick: "C15Player", price: 10, paidAt: "2026-11-12T10:00:00-03:00" })
+            await processWebhooks()
+
+            rcon.online.push("OutroJogador")
+            await sendCommands(rconConfig)
+            const offline = await give()
+            const recheckRows = await prisma.$queryRaw`
+                SELECT round(extract(epoch FROM next_attempt_at - now()))::int AS seconds FROM command_executions WHERE id = ${offline.id}
+            `
+            const recheck = z.array(z.object({ seconds: z.number() })).parse(recheckRows)[0]?.seconds
+            const sayWhileWaiting = (await say()).status
+            const receivedWhileOffline = [...rcon.received]
+
+            await sendCommands(rconConfig)
+            const listsBeforeDue = rcon.listRequests
+
+            rcon.online.push("C15PLAYER")
+            await prisma.$executeRaw`UPDATE command_executions SET next_attempt_at = now() WHERE id = ${offline.id}`
+            await sendCommands(rconConfig)
+            const delivered = await give()
+
+            return [
+                ["offline: status do give", "WAITING_PLAYER", offline.status],
+                ["offline: tentativas gastas", 0, offline.attempts],
+                ["offline: nova verificação em ~60s (relógio do banco)", true, recheck !== undefined && recheck >= 55 && recheck <= 60],
+                ["offline: say (ordem 2) bloqueado", "PENDING", sayWhileWaiting],
+                ["offline: RCON recebeu", [], receivedWhileOffline],
+                ["antes de vencer: minecraft:list consultado", 1, listsBeforeDue],
+                ["online (C15PLAYER, outra caixa): status do give", "SENT", delivered.status],
+                ["online: tentativas gastas", 0, delivered.attempts],
+                ["online: RCON recebeu, na ordem", ["give C15Player diamond 1", "say C15Player recebeu"], rcon.received],
             ]
         },
     },

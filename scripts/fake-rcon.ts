@@ -1,4 +1,5 @@
 // Test tool: a minimal Source RCON server that records every command it receives.
+// "minecraft:list" is answered from `online` (vanilla format) and counted apart, not recorded.
 // Standalone: npx tsx scripts/fake-rcon.ts <port> <password>
 import { createServer, Server } from "node:net";
 
@@ -10,7 +11,15 @@ const RESPONSE_VALUE = 0
 export interface FakeRcon {
     port: number
     received: string[]
+    online: string[]
+    listRequests: number
     close: () => Promise<void>
+}
+
+const MAX_PLAYERS = 20
+
+function listOutput(online: string[]) {
+    return `There are ${online.length} of a max of ${MAX_PLAYERS} players online: ${online.join(", ")}`
 }
 
 function encodePacket(id: number, type: number, body: string) {
@@ -36,6 +45,7 @@ function listen(server: Server, port: number) {
 // port 0 picks a free port.
 export async function startFakeRcon(password: string, port = 0): Promise<FakeRcon> {
     const received: string[] = []
+    const fake = { port: 0, received, online: [] as string[], listRequests: 0 }
 
     const server = createServer(socket => {
         let pending = Buffer.alloc(0)
@@ -57,6 +67,9 @@ export async function startFakeRcon(password: string, port = 0): Promise<FakeRco
                 if (type === AUTH) {
                     authenticated = body === password
                     socket.write(encodePacket(authenticated ? id : -1, AUTH_RESPONSE, ""))
+                } else if (type === EXEC_COMMAND && authenticated && body === "minecraft:list") {
+                    fake.listRequests++
+                    socket.write(encodePacket(id, RESPONSE_VALUE, listOutput(fake.online)))
                 } else if (type === EXEC_COMMAND && authenticated) {
                     received.push(body)
                     socket.write(encodePacket(id, RESPONSE_VALUE, `ok: ${body}`))
@@ -65,13 +78,11 @@ export async function startFakeRcon(password: string, port = 0): Promise<FakeRco
         })
     })
 
-    const boundPort = await listen(server, port)
+    fake.port = await listen(server, port)
 
-    return {
-        port: boundPort,
-        received,
+    return Object.assign(fake, {
         close: () => new Promise<void>(resolve => server.close(() => resolve())),
-    }
+    })
 }
 
 if (require.main === module) {

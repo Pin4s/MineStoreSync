@@ -1,10 +1,12 @@
+import { env } from "../config/env";
 import { prisma } from "../lib/prisma";
-import { RconConfig, sendRconCommand } from "../lib/rcon";
+import { listOnlinePlayers, RconConfig, sendRconCommand } from "../lib/rcon";
 import { logPipeline, logPipelineError } from "../lib/pipeline-log";
 import { CommandStatus } from "../generated/prisma/enums";
-import { lockNextPendingCommand, markCommandSent, MAX_ATTEMPTS, registerCommandFailure } from "../modules/commandsExecutions/commandsExecutions.service";
+import { lockNextPendingCommand, markCommandSent, markCommandWaitingPlayer, MAX_ATTEMPTS, registerCommandFailure } from "../modules/commandsExecutions/commandsExecutions.service";
 
-// The row lock lives as long as the transaction, so it must outlast the RCON timeout.
+// The row lock lives as long as the transaction, so it must outlast the RCON timeouts
+// (minecraft:list + the command itself).
 const TRANSACTION_TIMEOUT_MS = 30_000
 
 export async function processorCommandExecution(rconConfig: RconConfig): Promise<boolean> {
@@ -22,6 +24,20 @@ export async function processorCommandExecution(rconConfig: RconConfig): Promise
 
         let response: string
         try {
+            // A failure of minecraft:list goes to the normal retry below, like a failed send.
+            if (command.requires_online && command.player_name !== null) {
+                const playerName = command.player_name.toLowerCase()
+                const online = await listOnlinePlayers(rconConfig)
+
+                if (!online.some(name => name.toLowerCase() === playerName)) {
+                    const nextAttemptAt = await markCommandWaitingPlayer(command.id, env.OFFLINE_RECHECK_SECONDS, tx)
+                    logPipeline("command.waiting_player", { ...context, nickname: command.player_name, nextAttemptAt: nextAttemptAt.toISOString() });
+                    return true
+                }
+
+                logPipeline("command.player_online", { ...context, nickname: command.player_name });
+            }
+
             response = await sendRconCommand(rconConfig, command.command)
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error)
