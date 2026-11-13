@@ -73,10 +73,11 @@ export const scenarios: Scenario[] = [
             return [
                 ["HTTP", 200, response.status],
                 ["evento", "PROCESSED", event?.status],
-                ["jogador", "c1player", purchase?.player.nickname],
+                ["jogador (identidade)", "c1player", purchase?.player.nickname],
+                ["nick de exibição", "C1Player", purchase?.player.displayName],
                 ["compra (centavos)", 2500, purchase?.amountCents],
                 ["comando", "SENT", command?.status],
-                ["RCON recebeu", ["give c1player diamond 1"], rcon.received],
+                ["RCON recebeu", ["give C1Player diamond 1"], rcon.received],
             ]
         },
     },
@@ -118,25 +119,28 @@ export const scenarios: Scenario[] = [
     {
         id: "C4",
         title: "Primeira compra do mês",
-        input: "C4Player compra em 10/11/2026",
+        input: "Pin4s compra em 10/11/2026",
         run: async () => {
-            await postOrder({ id: "c4", nick: "C4Player", price: 10, paidAt: "2026-11-10T12:00:00-03:00" })
+            await postOrder({ id: "c4", nick: "Pin4s", price: 10, paidAt: "2026-11-10T12:00:00-03:00" })
             await processWebhooks()
             const trigger = await prisma.triggerExecutions.findFirst({ where: { triggerKey: "FIRST_PURCHASE" } })
+            const player = await prisma.player.findFirst()
 
             return [
                 ["gatilhos FIRST_PURCHASE", 1, await prisma.triggerExecutions.count({ where: { triggerKey: "FIRST_PURCHASE" } })],
                 ["período", "2026-11", trigger?.periodKey],
-                ["comandos", ["give c4player diamond 1"], await commandsOf("FIRST_PURCHASE")],
+                ["jogador (identidade)", "pin4s", player?.nickname],
+                ["nick de exibição", "Pin4s", player?.displayName],
+                ["comandos ({player} com o nick original)", ["give Pin4s diamond 1"], await commandsOf("FIRST_PURCHASE")],
             ]
         },
     },
     {
         id: "C5",
         title: "Segunda compra no mês",
-        input: "C5Player compra em 03/11 e de novo em 20/11/2026",
+        input: "c5player compra em 03/11 e de novo em 20/11/2026 como C5Player",
         run: async () => {
-            await postOrder({ id: "c5a", nick: "C5Player", price: 10, paidAt: "2026-11-03T12:00:00-03:00" })
+            await postOrder({ id: "c5a", nick: "c5player", price: 10, paidAt: "2026-11-03T12:00:00-03:00" })
             await postOrder({ id: "c5b", nick: "C5Player", price: 15, paidAt: "2026-11-20T12:00:00-03:00" })
             await processWebhooks()
             const totals = await count("FIRST_PURCHASE")
@@ -145,6 +149,8 @@ export const scenarios: Scenario[] = [
                 ["compras", 2, totals.purchases],
                 ["gatilhos FIRST_PURCHASE", 1, totals.triggers],
                 ["comandos FIRST_PURCHASE", 1, totals.commands],
+                ["jogadores (mesma identidade)", 1, await prisma.player.count()],
+                ["nick de exibição (webhook mais recente)", "C5Player", (await prisma.player.findFirst())?.displayName],
             ]
         },
     },
@@ -227,7 +233,7 @@ export const scenarios: Scenario[] = [
                 ["1º fechamento", "2026-10 closed", `${first.periodKey} ${first.result}`],
                 ["2º fechamento", "2026-10 already_closed", `${second.periodKey} ${second.result}`],
                 ["vencedor (empate em 5000, chegou primeiro)", "c9bia", winner?.player?.nickname],
-                ["comandos TOP_BUYER", ["give c9bia nether_star 1"], await commandsOf("TOP_BUYER")],
+                ["comandos TOP_BUYER", ["give C9Bia nether_star 1"], await commandsOf("TOP_BUYER")],
             ]
         },
     },
@@ -284,7 +290,7 @@ export const scenarios: Scenario[] = [
                 ["compras", 1, totals.purchases],
                 ["gatilhos (FIRST_PURCHASE + LEADER_CHANGED, este sem comandos)", 2, totals.triggers],
                 ["comandos", 1, totals.commands],
-                ["RCON recebeu", ["give c11player diamond 1"], rcon.received],
+                ["RCON recebeu", ["give C11Player diamond 1"], rcon.received],
             ]
         },
     },
@@ -348,7 +354,7 @@ export const scenarios: Scenario[] = [
                 ["líder C14Bia compra mais: gatilhos", 2, afterLeaderBuys],
                 ["empate em 25 (C14Bia chegou primeiro): gatilhos", 2, afterTie],
                 ["após reprocessar tudo: gatilhos", 2, await leaderTriggers()],
-                ["comandos LEADER_CHANGED", ["say c14ana lidera", "say c14bia lidera"], await commandsOf("LEADER_CHANGED")],
+                ["comandos LEADER_CHANGED", ["say C14Ana lidera", "say C14Bia lidera"], await commandsOf("LEADER_CHANGED")],
             ]
         },
     },

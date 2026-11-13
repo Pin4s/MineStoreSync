@@ -1,27 +1,46 @@
 // Manual test tool: registers in-game messages (tellraw @a) for the event rules, replacing any
-// existing commands of these trigger keys. Same visual identity as the goal announcement.
+// existing commands of these trigger keys. Same block layout as the goal announcement.
 // Usage: npm run seed:test-commands
 import { env } from "../src/config/env";
 import { prisma } from "../src/lib/prisma";
-import { highlight, message, plain, reward, tellrawAll, title } from "../src/lib/minecraft-text";
+import { body, highlight, messageBlock, tellrawAll } from "../src/lib/minecraft-text";
 
-// {player} goes inside the JSON as is: nicknames only accept letters, digits and "_", so they never
-// contain quotes or backslashes.
-const PLAYER = "{player}"
+// {player} goes inside the JSON as is and becomes the player's display name: nicknames only accept
+// letters, digits and "_", so they never contain quotes or backslashes.
+const PLAYER = highlight("{player}")
 
 const TEST_COMMANDS: Record<string, string> = {
-    FIRST_PURCHASE: tellrawAll(message(
-        highlight(PLAYER), plain(" fez a primeira compra do mês e recebeu o "), reward("bônus mensal de primeira compra"), plain("!"),
-    )),
-    LEADER_CHANGED: tellrawAll(message(
-        highlight(PLAYER), plain(" se tornou o "), title("Top Apoiador do mês"), plain("! É o favorito ao "), reward("prêmio exclusivo"), plain("."),
-    )),
-    GOAL_REACHED: tellrawAll(message(
-        title("Meta de apoio atingida!"), plain(" "), reward(env.GOAL_REWARD_LABEL), plain(" liberado para todos!"),
-    )),
-    TOP_BUYER: tellrawAll(message(
-        highlight(PLAYER), plain(" foi o "), title("Top Apoiador do mês"), plain(" e recebeu o "), reward("prêmio exclusivo"), plain("!"),
-    )),
+    FIRST_PURCHASE: tellrawAll(messageBlock({
+        color: "green",
+        title: "PRIMEIRA COMPRA DO MÊS",
+        lines: [
+            [PLAYER, body(" fez a primeira compra do mês!")],
+            [body("Recebeu o "), highlight("bônus mensal de primeira compra"), body(".")],
+        ],
+    })),
+    LEADER_CHANGED: tellrawAll(messageBlock({
+        color: "gold",
+        title: "NOVO TOP APOIADOR",
+        lines: [
+            [PLAYER, body(" se tornou o "), highlight("Top Apoiador do mês"), body("!")],
+            [body("É o favorito ao "), highlight("prêmio exclusivo"), body(".")],
+        ],
+    })),
+    GOAL_REACHED: tellrawAll(messageBlock({
+        color: "aqua",
+        title: "META DE APOIO ATINGIDA",
+        lines: [
+            [highlight(env.GOAL_REWARD_LABEL), body(" liberado para todos!")],
+        ],
+    })),
+    TOP_BUYER: tellrawAll(messageBlock({
+        color: "light_purple",
+        title: "TOP APOIADOR DO MÊS",
+        lines: [
+            [PLAYER, body(" foi o "), highlight("Top Apoiador do mês"), body("!")],
+            [body("Recebeu o "), highlight("prêmio exclusivo"), body(".")],
+        ],
+    })),
 }
 
 async function main() {

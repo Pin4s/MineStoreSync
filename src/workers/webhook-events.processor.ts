@@ -31,7 +31,7 @@ export async function processorWebhookEvent() {
         }
 
         const purchase = await prisma.$transaction(async (tx) => {
-            const player = await findOrCreatePlayerByNickname(webhook.data.client_identifier, tx)
+            const player = await findOrCreatePlayerByNickname(nickname, tx)
             logPipeline("player.resolved", { webhookEventId: webhookEvent.id, playerId: player.id });
 
             const purchase = await createPurchase({

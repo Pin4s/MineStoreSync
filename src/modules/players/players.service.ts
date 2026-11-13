@@ -1,12 +1,14 @@
 import { Prisma } from "../../generated/prisma/browser";
 import { prisma } from "../../lib/prisma";
 
+// The normalized (lowercase) nickname is the player's identity; the display name keeps the nick
+// exactly as it came in the most recent processed webhook.
 export async function findOrCreatePlayerByNickname(playernickname = "", db: Prisma.TransactionClient = prisma) {
     const normalized = playernickname.toLowerCase()
     return db.player.upsert({
         where: { nickname: normalized },
-        update: {},
-        create: { nickname: normalized }
+        update: { displayName: playernickname },
+        create: { nickname: normalized, displayName: playernickname }
     })
 }
 

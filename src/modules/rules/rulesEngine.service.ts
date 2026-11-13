@@ -53,7 +53,7 @@ export class RulesEngineService {
 
                 const triggerCommandsService = new TriggerCommandsService()
 
-                const commandCount = await triggerCommandsService.generateCommandExecutions(triggerKey, id, purchase.player.nickname, tx)
+                const commandCount = await triggerCommandsService.generateCommandExecutions(triggerKey, id, purchase.player.displayName, tx)
                 logPipeline("rules.commands_ready", { purchaseId: purchase.id, triggerExecutionId: id, commandCount });
             }
         });
@@ -84,7 +84,7 @@ export class RulesEngineService {
 
             if (triggerExecution) {
                 logPipeline("leader.changed", { purchaseId: purchase.id, periodKey, nickname: after.nickname, totalCents: after.total_cents });
-                const commandCount = await new TriggerCommandsService().generateCommandExecutions(LEADER_CHANGED, triggerExecution.id, after.nickname, tx)
+                const commandCount = await new TriggerCommandsService().generateCommandExecutions(LEADER_CHANGED, triggerExecution.id, after.display_name, tx)
                 logPipeline("rules.commands_ready", { purchaseId: purchase.id, triggerExecutionId: triggerExecution.id, commandCount });
             }
         });

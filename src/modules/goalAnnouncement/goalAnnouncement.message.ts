@@ -1,4 +1,4 @@
-import { BAR_CELL, highlight, link, message, muted, NEWLINE, plain, reward, TextComponent, title } from "../../lib/minecraft-text";
+import { BAR_CELL, body, highlight, link, MessageLine, messageBlock, muted, TextComponent } from "../../lib/minecraft-text";
 
 export interface GoalAnnouncementInput {
     percent: number
@@ -9,6 +9,7 @@ export interface GoalAnnouncementInput {
 const BAR_LENGTH = 20
 
 // The bar uses the same glyph for filled and empty, so every cell has the same width.
+// The empty part is dark gray on purpose: it is the track of the bar, not text.
 function progressBar(percent: number): TextComponent[] {
     const filled = Math.floor((percent * BAR_LENGTH) / 100)
     return [
@@ -23,17 +24,12 @@ function displayUrl(url: string) {
 }
 
 export function buildGoalAnnouncement({ percent, rewardLabel, storeUrl }: GoalAnnouncementInput): TextComponent {
-    const parts: TextComponent[] = [
-        title("Meta de apoio"),
-        NEWLINE,
-        ...progressBar(percent),
-        highlight(` ${percent}%`),
-        muted(" → "),
-        reward(rewardLabel),
-        plain("!"),
+    const lines: MessageLine[] = [
+        [...progressBar(percent), highlight(` ${percent}%`)],
+        [body("Ao bater: "), highlight(rewardLabel)],
     ]
 
-    if (storeUrl) parts.push(NEWLINE, muted("Apoie o servidor em "), link(displayUrl(storeUrl), storeUrl))
+    if (storeUrl) lines.push([muted("Apoie o servidor em "), link(displayUrl(storeUrl), storeUrl)])
 
-    return message(...parts)
+    return messageBlock({ color: "aqua", title: "META DE APOIO", lines })
 }

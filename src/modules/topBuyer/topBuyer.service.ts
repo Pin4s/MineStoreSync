@@ -12,6 +12,7 @@ export function topBuyerDedupeKey(periodKey: string) {
 const monthWinnerSchema = z.object({
     player_id: z.string(),
     nickname: z.string(),
+    display_name: z.string(),
     total_cents: z.number().int(),
     last_purchase_id: z.string(),
     last_purchase_at: z.date(),
@@ -57,6 +58,7 @@ export async function findMonthWinner(periodKey: string, tx: Prisma.TransactionC
         SELECT
             p.player_id,
             pl.nickname,
+            pl.display_name,
             SUM(p.amount_cents)::int AS total_cents,
             (array_agg(p.id ORDER BY p.purchased_at DESC))[1] AS last_purchase_id,
             MAX(p.purchased_at) AS last_purchase_at
@@ -66,7 +68,7 @@ export async function findMonthWinner(periodKey: string, tx: Prisma.TransactionC
         WHERE p.purchased_at >= month.start_at
           AND p.purchased_at < month.end_at
           ${cutoffFilter}
-        GROUP BY p.player_id, pl.nickname
+        GROUP BY p.player_id, pl.nickname, pl.display_name
         ORDER BY total_cents DESC, last_purchase_at ASC, p.player_id ASC
         LIMIT 1
     `

@@ -33,7 +33,7 @@ export async function closePreviousMonth(now: Date): Promise<{ periodKey: string
 
         if (!triggerExecution) return { periodKey, result: "already_closed" }
 
-        const commandCount = await new TriggerCommandsService().generateCommandExecutions(TOP_BUYER, triggerExecution.id, winner.nickname, tx)
+        const commandCount = await new TriggerCommandsService().generateCommandExecutions(TOP_BUYER, triggerExecution.id, winner.display_name, tx)
         logPipeline("top_buyer.closed", {
             periodKey,
             playerId: winner.player_id,

@@ -2,14 +2,20 @@
 // `click_event` with `action: "open_url"` and `url`. Components are plain objects serialized with
 // JSON.stringify, never JSON built by string concatenation.
 //
-// One visual identity for every message the system shows in chat:
-//   - the same yellow star prefix;
-//   - gold bold for the event title ("Meta de apoio", "Top Apoiador do mês");
-//   - yellow bold for the highlight (player name, percentage);
-//   - green for what the players gain (rewards, filled progress);
-//   - white for the sentence, gray for secondary text.
+// Every message the system shows in chat is the same structured block:
+//
+//   ────────────────────────────────   separator, in the event color
+//    ◆ EVENT TITLE                     the only bold text, in the event color
+//    message line                      light colors: white body, highlights in yellow (not bold)
+//    message line (optional)
+//   ────────────────────────────────
+//
+// Every glyph used here comes from the bitmap fonts of the default Minecraft font (ascii.png,
+// nonlatin_european.png), never from the unifont fallback, so they all share the same style.
 
-type TextColor = "gold" | "yellow" | "green" | "dark_gray" | "gray" | "aqua" | "white"
+type TextColor = "green" | "gold" | "aqua" | "light_purple" | "yellow" | "white" | "gray" | "dark_gray"
+
+export type EventColor = Extract<TextColor, "green" | "gold" | "aqua" | "light_purple">
 
 interface OpenUrlClickEvent {
     action: "open_url"
@@ -25,30 +31,31 @@ export interface TextComponent {
     extra?: TextComponent[]
 }
 
-// Both glyphs come from the bitmap fonts of the default Minecraft font (no unifont fallback).
-const STAR = "★"
+export type MessageLine = TextComponent[]
+
+// The default chat is 320 px wide (chat width 100%, in GUI pixels; GUI scale 2 fits it on an
+// 854x480 window). "─" is 8 px wide plus 1 px of spacing = 9 px per cell, measured on ascii.png.
+// 32 cells = 288 px, leaving 32 px (10%) of margin so the separator never wraps.
+const CHAT_WIDTH_PX = 320
+const SEPARATOR_MARGIN_PX = 32
+const SEPARATOR_CELL = "─"
+const SEPARATOR_CELL_PX = 9
+export const SEPARATOR_LENGTH = Math.floor((CHAT_WIDTH_PX - SEPARATOR_MARGIN_PX) / SEPARATOR_CELL_PX)
+
+const TITLE_ICON = "◆"
 export const BAR_CELL = "■"
 
-export const NEWLINE: TextComponent = { text: "\n" }
+const NEWLINE: TextComponent = { text: "\n" }
+// Lines start with one space, so the content sits slightly inside the separators.
+const INDENT: TextComponent = { text: " " }
 
-export function prefix(): TextComponent {
-    return { text: `${STAR} `, color: "yellow" }
-}
-
-export function title(text: string): TextComponent {
-    return { text, color: "gold", bold: true }
-}
-
-export function highlight(text: string): TextComponent {
-    return { text, color: "yellow", bold: true }
-}
-
-export function reward(text: string): TextComponent {
-    return { text, color: "green" }
-}
-
-export function plain(text: string): TextComponent {
+export function body(text: string): TextComponent {
     return { text, color: "white" }
+}
+
+// Player nick and values: highlight color, never bold (only the title is bold).
+export function highlight(text: string): TextComponent {
+    return { text, color: "yellow" }
 }
 
 export function muted(text: string): TextComponent {
@@ -59,9 +66,28 @@ export function link(label: string, url: string): TextComponent {
     return { text: label, color: "aqua", underlined: true, click_event: { action: "open_url", url } }
 }
 
-// A message is the star prefix followed by its parts.
-export function message(...parts: TextComponent[]): TextComponent {
-    return { text: "", extra: [prefix(), ...parts] }
+function separator(color: EventColor): TextComponent {
+    return { text: SEPARATOR_CELL.repeat(SEPARATOR_LENGTH), color }
+}
+
+export interface MessageBlock {
+    color: EventColor
+    title: string
+    lines: MessageLine[]
+}
+
+export function messageBlock({ color, title, lines }: MessageBlock): TextComponent {
+    return {
+        text: "",
+        extra: [
+            separator(color),
+            NEWLINE,
+            INDENT, { text: `${TITLE_ICON} `, color }, { text: title, color, bold: true },
+            ...lines.flatMap(line => [NEWLINE, INDENT, ...line]),
+            NEWLINE,
+            separator(color),
+        ],
+    }
 }
 
 export function tellrawAll(component: TextComponent): string {
